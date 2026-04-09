@@ -88,6 +88,7 @@ def store_credential(provider: str, key: str, value: str, *, use_keyring: bool |
     """Persist a credential for *provider* under *key*.
 
     If *use_keyring* is not set, keyring is used when available.
+    For file storage, credentials are encrypted using lightweight obfuscation.
     """
     if use_keyring is None:
         use_keyring = _keyring_available()
@@ -102,10 +103,12 @@ def store_credential(provider: str, key: str, value: str, *, use_keyring: bool |
         except Exception as exc:
             log.warning("Keyring store failed, falling back to file: %s", exc)
 
+    # Encrypt the value before storing in file
+    encrypted_value = encrypt(value)
     data = _load_creds_file()
-    data.setdefault(provider, {})[key] = value
+    data.setdefault(provider, {})[key] = encrypted_value
     _save_creds_file(data)
-    log.debug("Stored %s/%s in credentials file", provider, key)
+    log.debug("Stored %s/%s in credentials file (encrypted)", provider, key)
 
 
 def load_credential(provider: str, key: str, *, use_keyring: bool | None = None) -> str | None:
@@ -124,7 +127,17 @@ def load_credential(provider: str, key: str, *, use_keyring: bool | None = None)
             log.warning("Keyring load failed, falling back to file: %s", exc)
 
     data = _load_creds_file()
-    return data.get(provider, {}).get(key)
+    encrypted_value = data.get(provider, {}).get(key)
+    if encrypted_value is None:
+        return None
+    
+    # Try to decrypt the value. If it fails (e.g., old unencrypted format),
+    # return as-is for backward compatibility.
+    try:
+        return decrypt(encrypted_value)
+    except Exception:
+        # Assume it's an old unencrypted value
+        return encrypted_value
 
 
 def clear_provider_credentials(provider: str, *, use_keyring: bool | None = None) -> None:

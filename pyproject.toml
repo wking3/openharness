@@ -29,6 +29,7 @@ dependencies = [
     "questionary>=2.0.1",
     "watchfiles>=0.20.0",
     "croniter>=2.0.0",
+    "keyring>=25.0.0",
 ]
 
 [project.optional-dependencies]
